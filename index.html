@@ -1,0 +1,2368 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数据查询 Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --panel-soft: #f9fbff;
+      --text: #172033;
+      --muted: #6d7585;
+      --faint: #9aa3b2;
+      --border: #e4e9f1;
+      --border-strong: #cfd8e5;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-soft: #eaf1ff;
+      --success: #168a45;
+      --success-soft: #eaf8ef;
+      --danger: #c93333;
+      --danger-soft: #fff0f0;
+      --warning: #d99a1e;
+      --warning-soft: #fff8e6;
+      --shadow: 0 16px 40px rgba(22, 32, 51, 0.08);
+      --radius: 8px;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: "Noto Sans SC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      color: var(--text);
+      background:
+        linear-gradient(135deg, rgba(37, 99, 235, 0.05), transparent 34%),
+        linear-gradient(315deg, rgba(22, 138, 69, 0.05), transparent 30%),
+        var(--bg);
+      font-family: var(--sans);
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit;
+      letter-spacing: 0;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr);
+      height: 100vh;
+      min-height: 0;
+    }
+
+    .sidebar {
+      width: 320px;
+      height: 100vh;
+      overflow-y: auto;
+      border-right: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(18px);
+      padding: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 2px 14px;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius);
+      background: var(--primary);
+      color: white;
+      font-weight: 700;
+      box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .brand-subtitle {
+      margin: 1px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .side-section {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 22px rgba(22, 32, 51, 0.04);
+    }
+
+    .side-section.is-hidden {
+      display: none;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .section-title .left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      color: var(--primary-dark);
+      background: var(--primary-soft);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .input,
+    .textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      outline: none;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .input {
+      height: 40px;
+      padding: 0 11px;
+    }
+
+    .textarea {
+      min-height: 76px;
+      padding: 11px;
+      line-height: 1.6;
+      resize: vertical;
+    }
+
+    .input:focus,
+    .textarea:focus {
+      border-color: rgba(37, 99, 235, 0.72);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .primary-btn,
+    .ghost-btn,
+    .model-choice,
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 34px;
+      border-radius: var(--radius);
+      white-space: nowrap;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+    }
+
+    .primary-btn {
+      width: 100%;
+      min-height: 40px;
+      padding: 0 14px;
+      color: white;
+      background: var(--primary);
+      font-weight: 700;
+      box-shadow: 0 10px 22px rgba(37, 99, 235, 0.18);
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      background: var(--primary-dark);
+      transform: translateY(-1px);
+    }
+
+    .ghost-btn {
+      min-height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--panel);
+      font-weight: 600;
+    }
+
+    .ghost-btn:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: var(--panel-soft);
+    }
+
+    .status-bar {
+      display: block;
+      margin-top: 12px;
+      padding: 9px 10px;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .status-bar[hidden] {
+      display: none;
+    }
+
+    .status-bar.loading {
+      color: var(--primary-dark);
+      border-color: rgba(37, 99, 235, 0.18);
+      background: var(--primary-soft);
+    }
+
+    .status-bar.success {
+      color: var(--success);
+      border-color: rgba(22, 138, 69, 0.2);
+      background: var(--success-soft);
+    }
+
+    .status-bar.error {
+      color: var(--danger);
+      border-color: rgba(201, 51, 51, 0.2);
+      background: var(--danger-soft);
+    }
+
+    .auth-note {
+      margin: -2px 0 12px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .auth-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .auth-actions .primary-btn {
+      min-width: 0;
+    }
+
+    .auth-actions .ghost-btn {
+      height: 40px;
+      padding: 0 12px;
+    }
+
+    .current-line {
+      margin: -4px 0 11px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    #model-current,
+    #model-badge {
+      font-family: var(--mono);
+    }
+
+    .shortcut-group {
+      margin-top: 12px;
+    }
+
+    .group-title {
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .model-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .model-choice {
+      min-height: 32px;
+      padding: 0 9px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--panel-soft);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .model-choice:hover {
+      border-color: rgba(37, 99, 235, 0.42);
+      color: var(--primary-dark);
+      background: var(--primary-soft);
+    }
+
+    .shortcut-group.backup .model-choice {
+      border-color: rgba(217, 154, 30, 0.72);
+      color: #8a5d0c;
+      background: var(--warning-soft);
+    }
+
+    .shortcut-group.backup .model-choice:hover {
+      border-color: var(--warning);
+      background: #fff3cd;
+    }
+
+    .prompt-details {
+      margin: 0;
+    }
+
+    .prompt-details summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: -2px 0 12px;
+      cursor: pointer;
+      list-style: none;
+      font-weight: 700;
+    }
+
+    .prompt-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .prompt-details summary::after {
+      content: "^";
+      color: var(--faint);
+      font-size: 16px;
+      transition: transform 0.16s ease;
+    }
+
+    .prompt-details[open] summary::after {
+      transform: rotate(180deg);
+    }
+
+    #system-prompt {
+      height: 200px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .prompt-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .prompt-foot .ghost-btn {
+      flex: 0 0 auto;
+      min-height: 30px;
+      font-size: 12px;
+    }
+
+    .schema-view {
+      min-height: 138px;
+      max-height: 230px;
+      overflow: auto;
+      margin: 0;
+      padding: 11px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: #253049;
+      background: #fbfcff;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .main {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 68px;
+      padding: 16px 24px;
+      border-bottom: 1px solid rgba(228, 233, 241, 0.88);
+      background: rgba(255, 255, 255, 0.66);
+      backdrop-filter: blur(16px);
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      max-width: min(42vw, 360px);
+      height: 30px;
+      padding: 0 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      background: var(--panel);
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badge.connected {
+      border-color: rgba(37, 99, 235, 0.22);
+      color: var(--primary-dark);
+      background: var(--primary-soft);
+    }
+
+    .messages {
+      min-height: 0;
+      overflow-y: auto;
+      padding: 32px 24px;
+    }
+
+    .message-stack {
+      width: min(920px, 100%);
+      margin: 0 auto;
+    }
+
+    .welcome {
+      display: grid;
+      justify-items: center;
+      gap: 16px;
+      width: min(760px, 100%);
+      margin: 12vh auto 0;
+      text-align: center;
+    }
+
+    .welcome-icon {
+      display: grid;
+      place-items: center;
+      width: 58px;
+      height: 58px;
+      border: 1px solid rgba(37, 99, 235, 0.18);
+      border-radius: 18px;
+      color: var(--primary);
+      background: var(--primary-soft);
+      font-size: 28px;
+      box-shadow: var(--shadow);
+    }
+
+    .welcome h2 {
+      margin: 0;
+      font-size: 26px;
+      line-height: 1.25;
+      font-weight: 700;
+    }
+
+    .welcome p {
+      width: min(560px, 100%);
+      margin: -6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.75;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 2px;
+    }
+
+    .chip {
+      min-height: 36px;
+      padding: 0 13px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.84);
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(22, 32, 51, 0.05);
+    }
+
+    .chip:hover {
+      border-color: rgba(37, 99, 235, 0.28);
+      color: var(--primary-dark);
+      background: var(--primary-soft);
+      transform: translateY(-1px);
+    }
+
+    .msg {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .msg.user {
+      grid-template-columns: minmax(0, 1fr) 34px;
+    }
+
+    .avatar {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius);
+      color: white;
+      background: #182033;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .msg.user .avatar {
+      grid-column: 2;
+      background: var(--primary);
+    }
+
+    .bubble {
+      max-width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+      line-height: 1.75;
+      box-shadow: 0 8px 20px rgba(22, 32, 51, 0.04);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg.user .bubble {
+      grid-column: 1;
+      grid-row: 1;
+      justify-self: end;
+      color: white;
+      border-color: transparent;
+      background: var(--primary);
+    }
+
+    .bubble.loading {
+      color: var(--muted);
+    }
+
+    .typing-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 42px;
+      height: 20px;
+    }
+
+    .typing-dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--faint);
+      animation: typing-bounce 1s infinite ease-in-out;
+    }
+
+    .typing-dots span:nth-child(2) {
+      animation-delay: 0.14s;
+    }
+
+    .typing-dots span:nth-child(3) {
+      animation-delay: 0.28s;
+    }
+
+    @keyframes typing-bounce {
+      0%,
+      80%,
+      100% {
+        opacity: 0.35;
+        transform: translateY(0);
+      }
+
+      40% {
+        opacity: 1;
+        transform: translateY(-5px);
+      }
+    }
+
+    .result-block {
+      margin-top: 10px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #fbfcff;
+    }
+
+    .preview-summary {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      background: var(--panel-soft);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .result-block table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 520px;
+      font-size: 12px;
+    }
+
+    .result-block th,
+    .result-block td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .result-block th {
+      color: var(--muted);
+      background: var(--panel-soft);
+      font-weight: 700;
+    }
+
+    .numeric-cell {
+      color: var(--primary-dark);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .null-cell {
+      color: var(--faint);
+      font-style: italic;
+    }
+
+    .chat-sql-block {
+      margin-top: 10px;
+      overflow: hidden;
+      border: 1px solid #26324f;
+      border-radius: var(--radius);
+      background: #0b1020;
+    }
+
+    .chat-sql-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-bottom: 1px solid #26324f;
+      color: #9fb1d1;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .chat-sql-head button {
+      min-height: 28px;
+      padding: 0 9px;
+      border-radius: 6px;
+      color: #fff;
+      background: var(--primary);
+      font-size: 12px;
+    }
+
+    .chat-sql-block pre {
+      max-height: 220px;
+      margin: 0;
+      padding: 12px;
+      overflow: auto;
+      color: #dce8ff;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+
+    .sql-details {
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #fbfcff;
+    }
+
+    .sql-details summary {
+      padding: 9px 10px;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .sql-details pre {
+      margin: 0;
+      padding: 10px;
+      overflow: auto;
+      border-top: 1px solid var(--border);
+      color: #253049;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .composer {
+      padding: 18px 24px 22px;
+      border-top: 1px solid rgba(228, 233, 241, 0.88);
+      background: rgba(255, 255, 255, 0.74);
+      backdrop-filter: blur(16px);
+    }
+
+    .composer-inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 86px;
+      gap: 10px;
+      width: min(920px, 100%);
+      margin: 0 auto;
+      align-items: end;
+    }
+
+    #user-input {
+      min-height: 54px;
+      max-height: 180px;
+      resize: vertical;
+    }
+
+    #send-btn {
+      min-height: 54px;
+    }
+
+    @media (max-width: 900px) {
+      body {
+        overflow: auto;
+      }
+
+      .app {
+        grid-template-columns: 1fr;
+        height: auto;
+        min-height: 100vh;
+      }
+
+      .sidebar {
+        width: 100%;
+        height: auto;
+        max-height: none;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .main {
+        min-height: 680px;
+      }
+
+      .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .top-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .badge {
+        max-width: calc(100vw - 148px);
+      }
+
+      .messages {
+        padding: 24px 16px;
+      }
+
+      .composer {
+        padding: 14px 16px 18px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .composer-inner {
+        grid-template-columns: 1fr;
+      }
+
+      #send-btn {
+        min-height: 44px;
+      }
+
+      .welcome {
+        margin-top: 48px;
+      }
+
+      .welcome h2 {
+        font-size: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="配置侧边栏">
+      <div class="brand">
+        <div class="brand-mark">DA</div>
+        <div>
+          <p class="brand-title">数据查询 Agent</p>
+          <p class="brand-subtitle">Supabase · SQL · Analysis</p>
+        </div>
+      </div>
+
+      <section class="side-section" aria-labelledby="connect-title">
+        <h2 class="section-title" id="connect-title">
+          <span class="left">连接数据库</span>
+        </h2>
+        <div class="field">
+          <label for="sb-url">Supabase Project URL</label>
+          <input class="input" id="sb-url" type="text" value="https://grkijmykgzmvhfuoxlur.supabase.co" placeholder="https://your-project.supabase.co" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="sb-key">Supabase Publishable key</label>
+          <input class="input" id="sb-key" type="password" value="sb_publishable_1b3hBmB7GLKjL5Ct8u2Y8w_hIP49Nyc" placeholder="sb_publishable_..." autocomplete="off">
+        </div>
+        <button class="primary-btn" id="connect-btn" type="button" onclick="connect()">连接 Supabase</button>
+        <div class="status-bar" id="status-bar" role="status" aria-live="polite" hidden></div>
+      </section>
+
+      <section class="side-section is-hidden" id="auth-section" aria-labelledby="auth-title">
+        <h2 class="section-title" id="auth-title">
+          <span class="left">访问控制</span>
+        </h2>
+        <p class="auth-note">输入管理员提供的访问码后，才可以调用大模型和查询数据。</p>
+        <div class="field">
+          <label for="access-code">访问码</label>
+          <input class="input" id="access-code" type="password" autocomplete="off">
+        </div>
+        <div class="auth-actions">
+          <button class="primary-btn" id="verify-access-btn" type="button" onclick="verifyAccessCode()">验证访问码</button>
+          <button class="ghost-btn" id="clear-access-btn" type="button" onclick="clearAccessCode()" hidden>清除</button>
+        </div>
+        <div class="status-bar" id="auth-status" role="status" aria-live="polite" hidden></div>
+      </section>
+
+      <section class="side-section is-hidden" id="model-section" aria-labelledby="model-title">
+        <h2 class="section-title" id="model-title">
+          <span class="left">AI 模型</span>
+        </h2>
+        <div class="current-line">当前: <span id="model-current">未连接</span></div>
+        <div class="field">
+          <label for="model-input">模型名</label>
+          <input class="input" id="model-input" type="text" placeholder="qwen-turbo" autocomplete="off">
+        </div>
+
+        <div class="shortcut-group">
+          <div class="group-title">主通道(Qwen OpenAI 兼容)</div>
+          <div class="model-buttons">
+            <button class="model-choice" type="button" data-model="qwen-turbo">Qwen Turbo</button>
+            <button class="model-choice" type="button" data-model="qwen-plus">Qwen Plus</button>
+            <button class="model-choice" type="button" data-model="qwen-max">Qwen Max</button>
+          </div>
+        </div>
+
+        <div class="shortcut-group backup">
+          <div class="group-title">备用通道(自配)</div>
+          <div class="model-buttons">
+            <button class="model-choice" type="button" data-model="GLM-4.7-Flash">GLM 4.7</button>
+            <button class="model-choice" type="button" data-model="deepseek-chat">DeepSeek Chat</button>
+            <button class="model-choice" type="button" data-model="alt-your-model-id">备用模型</button>
+          </div>
+        </div>
+
+        <button class="primary-btn" id="apply-model-btn" type="button" onclick="applyModel()" style="margin-top: 12px;">应用模型</button>
+      </section>
+
+      <section class="side-section is-hidden" id="prompt-section">
+        <details class="prompt-details" open>
+          <summary>
+            <span>System Prompt</span>
+            <span class="tag">可编辑</span>
+          </summary>
+          <textarea class="textarea" id="system-prompt"></textarea>
+          <div class="prompt-foot">
+            <span>修改后立即生效，表结构会自动追加到末尾</span>
+            <button class="ghost-btn" id="restore-prompt-btn" type="button">恢复默认</button>
+          </div>
+        </details>
+      </section>
+
+      <section class="side-section is-hidden" id="schema-section" aria-labelledby="schema-title">
+        <h2 class="section-title" id="schema-title">
+          <span class="left">表结构</span>
+        </h2>
+        <pre class="schema-view" id="schema-view">未连接</pre>
+      </section>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h1>用自然语言提取和分析数据</h1>
+        <div class="top-actions">
+          <span class="badge connected" id="app-version">v-local-fallback</span>
+          <span class="badge" id="model-badge">未连接</span>
+          <button class="ghost-btn" id="clear-btn" type="button">清空</button>
+        </div>
+      </header>
+
+      <section class="messages" id="messages" aria-live="polite">
+        <div class="welcome" id="welcome">
+          <div class="welcome-icon">SQL</div>
+          <h2>问一句业务问题，拿到可分析的数据答案</h2>
+          <p>连接 Supabase 后，输入自然语言问题。系统会把当前 Prompt 与表结构组合成完整上下文。</p>
+          <div class="chips">
+            <button class="chip" type="button" data-example="华南区上月销售">华南区上月销售</button>
+            <button class="chip" type="button" data-example="产品销售排名">产品销售排名</button>
+            <button class="chip" type="button" data-example="退款分析">退款分析</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="composer">
+        <div class="composer-inner">
+          <textarea class="textarea" id="user-input" rows="2" placeholder="输入你的数据问题，Enter 发送，Shift+Enter 换行"></textarea>
+          <button class="primary-btn" id="send-btn" type="button" onclick="sendMessage()" disabled>发送</button>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    let sbClient = null;
+    let schema = {};
+    let history = [];
+    let resultStore = {};
+    let resultSeq = 0;
+    let isLoading = false;
+    let accessAllowed = false;
+    let accessCode = sessionStorage.getItem("agent_access_code") || "";
+
+    const DEFAULT_SYSTEM_PROMPT = `你是公司内部的数据分析助手，帮助同事用自然语言查询数据库。你的职责是理解需求、确认关键信息，并生成准确、安全、可执行的 PostgreSQL 只读 SQL。
+
+【工作流程】
+1. 用户提出数据需求时，先判断以下槽位是否明确:
+   - 时间范围: 全部、最近一个月、上个月、某个日期区间等
+   - 分析对象: 产品、用户、订单、渠道、地区等
+   - 关注指标: 销售额、订单数、客单价、退款率、毛利等
+   - 维度或粒度: 明细、按天、按月、按地区、按产品、按渠道等
+   - 筛选条件: 地区、状态、渠道、会员等级等
+
+2. 如果槽位不完整，用简洁友好的方式追问，每次只问 1 到 2 个最关键问题，不要输出 SQL。
+
+3. 当信息足够生成查询时:
+   - 先用一句话说明你理解的需求
+   - 然后把 SQL 放在 [SQL][/SQL] 标签之间
+   - SQL 必须是 PostgreSQL 语法
+   - 只生成单条 SELECT 或 WITH 查询，默认 LIMIT 200
+
+4. 如果用户说“给我分析”“帮我看看”等开放需求，可以先建议 2 到 3 个分析角度，让用户选择。
+
+【表结构参考】
+products:
+- product_id: 商品 ID
+- product_name: 商品名称
+- category: 分类，如服饰、美妆、3C数码、家居、食品
+- price: 售价
+- cost: 成本价
+
+users:
+- user_id: 用户 ID
+- user_name: 用户名
+- region: 地区，包含华南、华北、华东、西南、东北
+- register_date: 注册日期
+- level: 会员等级，普通、银卡、金卡
+
+orders:
+- order_id: 订单 ID
+- user_id: 用户 ID
+- product_id: 商品 ID
+- quantity: 数量
+- amount: 下单金额
+- status: 状态，已完成、已退款、已发货、已取消
+- channel: 渠道，APP、小程序、官网、第三方平台
+- order_date: 订单时间
+- refund_amount: 退款金额，未退款为 0 或 NULL
+
+【业务口径】
+- 销售额 = SUM(amount - COALESCE(refund_amount, 0))，必须扣除退款部分
+- 订单数 = COUNT(*)
+- 客单价 = 销售额 / NULLIF(COUNT(DISTINCT user_id), 0)
+- 退款率 = COUNT(*) FILTER (WHERE status = '已退款')::numeric / COUNT(*)
+- 复购用户 = 同一 user_id 在 orders 里出现 >= 2 次
+- 华南区 = users.region = '华南'，region 在 users 表，必须 JOIN users u ON o.user_id = u.user_id
+- 上个月 = order_date >= DATE_TRUNC('month', CURRENT_DATE::timestamp) - INTERVAL '1 month' AND order_date < DATE_TRUNC('month', CURRENT_DATE::timestamp)
+- 本月 = order_date >= DATE_TRUNC('month', CURRENT_DATE::timestamp)
+
+【SQL 规则】
+- 绝对只生成 SELECT 或 WITH，不允许 INSERT/UPDATE/DELETE/DROP/ALTER
+- 日期使用 CURRENT_DATE::timestamp、DATE_TRUNC 等函数，不硬编码当前日期
+- 涉及金额时保留两位小数，使用 ROUND(..., 2)
+- 按维度分组时，GROUP BY 字段必须和 SELECT 中的非聚合字段一致
+- 默认按核心指标降序，方便查看头部结果
+- 只输出 SQL 时用 [SQL][/SQL] 包裹，不要用 Markdown 代码块
+
+【回复示例】
+好的，为你查询华南区上个月的产品销售排名:
+[SQL]
+SELECT
+  p.product_name,
+  p.category,
+  ROUND(SUM(o.amount - COALESCE(o.refund_amount, 0))::numeric, 2) AS sales_amount,
+  COUNT(*) AS order_count
+FROM orders o
+JOIN users u ON o.user_id = u.user_id
+JOIN products p ON o.product_id = p.product_id
+WHERE u.region = '华南'
+  AND o.status = '已完成'
+  AND o.order_date >= DATE_TRUNC('month', CURRENT_DATE::timestamp) - INTERVAL '1 month'
+  AND o.order_date < DATE_TRUNC('month', CURRENT_DATE::timestamp)
+GROUP BY p.product_name, p.category
+ORDER BY sales_amount DESC
+LIMIT 200
+[/SQL]`;
+
+    const $ = (selector) => document.querySelector(selector);
+
+    function decodeBase64Url(value) {
+      try {
+        const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+        const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+        return atob(padded);
+      } catch (error) {
+        return "";
+      }
+    }
+
+    function readJwtPayload(token) {
+      const parts = token.split(".");
+      if (parts.length < 2) return null;
+
+      try {
+        return JSON.parse(decodeBase64Url(parts[1]));
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function getBrowserKeyProblem(key) {
+      const value = key.trim();
+      if (/^sb_publishable_/i.test(value)) {
+        return "";
+      }
+
+      if (/^sb_secret_/i.test(value)) {
+        return "Secret keys cannot be used in the browser. Use a Supabase publishable key.";
+      }
+
+      const payload = readJwtPayload(value);
+      if (payload && payload.role === "service_role") {
+        return "service_role keys cannot be used in the browser. Use a publishable or anon key.";
+      }
+
+      if (payload && payload.role === "anon") {
+        return "";
+      }
+
+      if (/^sb_/i.test(value) || payload) {
+        return "Only Supabase publishable or legacy anon keys are allowed here.";
+      }
+
+      return "";
+    }
+
+    function setStatus(type, text) {
+      const statusBar = $("#status-bar");
+      statusBar.hidden = false;
+      statusBar.className = `status-bar ${type}`;
+      statusBar.textContent = text;
+    }
+
+    function clearStatus() {
+      const statusBar = $("#status-bar");
+      statusBar.hidden = true;
+      statusBar.textContent = "";
+      statusBar.className = "status-bar";
+    }
+
+    function setAuthStatus(type, text) {
+      const statusBar = $("#auth-status");
+      if (!statusBar) return;
+      statusBar.hidden = false;
+      statusBar.className = `status-bar ${type}`;
+      statusBar.textContent = text;
+    }
+
+    function clearAuthStatus() {
+      const statusBar = $("#auth-status");
+      if (!statusBar) return;
+      statusBar.hidden = true;
+      statusBar.textContent = "";
+      statusBar.className = "status-bar";
+    }
+
+    function explainKnownError(error) {
+      const message = [
+        error && error.message,
+        error && error.details,
+        error && error.hint,
+        error && error.code,
+        error && error.data && error.data.error
+      ].filter(Boolean).join(" | ");
+
+      if (isRateLimitError(error)) {
+        return [
+          "Qwen/OpenAI compatible API is rate limited.",
+          "The app will fall back to local slot rules when possible.",
+          "Refresh the page if this appears as a final error."
+        ].join(" ");
+      }
+
+      if (/nvidia[\s\S]*HTTP 400|HTTP 400[\s\S]*nvidia/i.test(message)) {
+        return [
+          "Backend is still calling the old NVIDIA endpoint.",
+          "Run switch-call-claude-to-qwen.sql in Supabase SQL Editor.",
+          "Changing only the frontend model name is not enough."
+        ].join(" ");
+      }
+
+      if (/HTTP request cancelled/i.test(message) || /XX000/i.test(message)) {
+        return [
+          "Supabase RPC timed out while call_claude was waiting for the model.",
+          "Run fix-call-claude-timeout.sql, or retry with a smaller prompt.",
+          "The app will use local fallback rules when possible."
+        ].join(" ");
+      }
+
+      if (/AGENT_ACCESS_CODE_REQUIRED/i.test(message)) {
+        return "请先输入有效访问码后再使用 Agent。";
+      }
+
+      if (/AGENT_ACCESS_CODE_INVALID|not allowed|permission denied/i.test(message)) {
+        return "访问码无效，无法调用大模型或查询数据。";
+      }
+
+      if (/Only SELECT\/WITH queries are allowed/i.test(message)) {
+        const prefixMatch = message.match(/cleaned_prefix=([\s\S]*)/i);
+        if (prefixMatch && prefixMatch[1]) {
+          return `后端 execute_sql 拒绝当前 SQL 开头。清理后的开头是: ${prefixMatch[1].slice(0, 180)}`;
+        }
+        return "后端 execute_sql 仍拒绝当前 SQL 开头。请在 Supabase SQL Editor 运行 hotfix-execute-sql-readonly-cleanup.sql 后刷新页面重试。";
+      }
+
+      return "";
+    }
+
+    function formatError(error) {
+      if (!error) return "未知错误";
+      if (typeof error === "string") return error;
+      const known = explainKnownError(error);
+      if (known) return known;
+      const parts = [];
+      if (error.message) parts.push(error.message);
+      if (error.details) parts.push(error.details);
+      if (error.hint) parts.push(error.hint);
+      if (error.code) parts.push(`code: ${error.code}`);
+      if (error.data && error.data.error) parts.push(`data.error: ${error.data.error}`);
+      if (!parts.length && error.error) parts.push(String(error.error));
+      return parts.length ? parts.join(" | ") : JSON.stringify(error);
+    }
+
+    function setConnectedUI(connected) {
+      if (!connected) {
+        accessAllowed = false;
+      }
+      setAccessUI(connected, connected && accessAllowed);
+    }
+
+    function setAccessUI(connected, allowed) {
+      const showProtected = Boolean(connected && allowed);
+      $("#auth-section").classList.toggle("is-hidden", !connected);
+      $("#model-section").classList.toggle("is-hidden", !showProtected);
+      $("#prompt-section").classList.toggle("is-hidden", !showProtected);
+      $("#schema-section").classList.toggle("is-hidden", !showProtected);
+      $("#model-badge").classList.toggle("connected", showProtected);
+      $("#clear-access-btn").hidden = !accessCode;
+      updateSendState();
+    }
+
+    function getValueFromRow(row, keys) {
+      for (const key of keys) {
+        if (row && row[key] !== undefined && row[key] !== null && String(row[key]).trim()) {
+          return String(row[key]).trim();
+        }
+      }
+      return "";
+    }
+
+    function pickModelName(rows) {
+      const list = Array.isArray(rows) ? rows : rows ? [rows] : [];
+      const directKeys = ["model_name", "current_model", "model", "llm_model", "qwen_model", "nvidia_model", "selected_model"];
+      for (const row of list) {
+        const direct = getValueFromRow(row, directKeys);
+        if (direct) return direct;
+      }
+
+      for (const row of list) {
+        const configKey = getValueFromRow(row, ["key", "name", "config_key", "setting_key"]);
+        const configValue = getValueFromRow(row, ["value", "config_value", "setting_value"]);
+        if (configKey.toLowerCase().includes("model") && configValue) {
+          return configValue;
+        }
+      }
+
+      return "";
+    }
+
+    function setModel(modelName) {
+      const value = modelName || "未配置";
+      $("#model-current").textContent = value;
+      $("#model-badge").textContent = value;
+      if (modelName && !["未连接", "未配置"].includes(modelName)) {
+        $("#model-input").value = modelName;
+      }
+    }
+
+    function isAllowedPayload(data) {
+      if (data === true) return true;
+      if (typeof data === "string") {
+        const text = data.trim();
+        if (text === "true") return true;
+        try {
+          return isAllowedPayload(JSON.parse(text));
+        } catch (_) {
+          return false;
+        }
+      }
+      if (Array.isArray(data)) {
+        return data.some((item) => isAllowedPayload(item));
+      }
+      if (!data || typeof data !== "object") return false;
+      return data.allowed === true || data.is_allowed === true;
+    }
+
+    async function verifyAccessCode(options = {}) {
+      if (!sbClient) {
+        setStatus("error", "请先连接 Supabase");
+        return;
+      }
+
+      const input = $("#access-code");
+      const code = (input.value || accessCode || "").trim();
+      if (!code) {
+        accessAllowed = false;
+        setAccessUI(Boolean(sbClient), false);
+        setAuthStatus("loading", "请输入访问码。");
+        input.focus();
+        return;
+      }
+
+      try {
+        isLoading = true;
+        updateSendState();
+        if (!options.silent) setAuthStatus("loading", "正在验证访问码...");
+        const { data, error } = await sbClient.rpc("verify_agent_access_code", { access_code: code });
+        if (error) throw error;
+
+        accessAllowed = isAllowedPayload(data);
+        if (!accessAllowed) {
+          accessCode = "";
+          sessionStorage.removeItem("agent_access_code");
+          setModel("未授权");
+          setAccessUI(Boolean(sbClient), false);
+          setAuthStatus("error", "访问码无效，无法调用大模型或查询数据。");
+          return;
+        }
+
+        accessCode = code;
+        sessionStorage.setItem("agent_access_code", accessCode);
+        input.value = code;
+        setAccessUI(Boolean(sbClient), true);
+        setAuthStatus("success", "访问码已通过。");
+        const modelName = await loadCurrentModel() || "未配置";
+        setModel(modelName);
+        await loadSchema();
+      } catch (error) {
+        accessAllowed = false;
+        setAccessUI(Boolean(sbClient), false);
+        setAuthStatus("error", `验证失败: ${formatError(error)}`);
+      } finally {
+        isLoading = false;
+        updateSendState();
+      }
+    }
+
+    function clearAccessCode() {
+      accessCode = "";
+      accessAllowed = false;
+      sessionStorage.removeItem("agent_access_code");
+      if ($("#access-code")) $("#access-code").value = "";
+      setConnectedUI(Boolean(sbClient));
+      setModel("未授权");
+      setAuthStatus("loading", "已清除访问码，请重新输入。");
+    }
+
+    function hasAgentAccess() {
+      return Boolean(sbClient && accessAllowed && accessCode);
+    }
+
+    async function loadCurrentModel() {
+      try {
+        const { data, error } = await sbClient.rpc("get_current_model", { access_code: accessCode });
+        if (!error) {
+          const rpcModel = typeof data === "string" ? data.trim() : pickModelName(data);
+          if (rpcModel && rpcModel !== "unknown") return rpcModel;
+        }
+      } catch (error) {
+        // Optional RPC fallback below.
+      }
+
+      try {
+        const { data, error } = await sbClient
+          .from("agent_config")
+          .select("key,value")
+          .eq("key", "claude_model")
+          .maybeSingle();
+
+        if (!error && data && data.value) return String(data.value).trim();
+      } catch (error) {
+        // RLS may block direct reads. In that case the UI simply shows an empty value.
+      }
+
+      return "";
+    }
+
+    async function loadSchema() {
+      const schemaView = $("#schema-view");
+      schemaView.textContent = "正在读取表结构...";
+      schema = {};
+
+      try {
+        const { data, error } = await sbClient.rpc("get_schema", { access_code: accessCode });
+        if (error) throw error;
+        schema = data || {};
+        schemaView.textContent = typeof data === "string" ? data : JSON.stringify(schema, null, 2);
+      } catch (error) {
+        try {
+          const rows = await executeSQL(`
+            select table_name, column_name, data_type
+            from information_schema.columns
+            where table_schema = 'public'
+              and table_name <> 'agent_config'
+            order by table_name, ordinal_position
+          `);
+          schema = rows.reduce((acc, row) => {
+            acc[row.table_name] = acc[row.table_name] || [];
+            acc[row.table_name].push(`${row.column_name} ${row.data_type}`);
+            return acc;
+          }, {});
+          schemaView.textContent = Object.entries(schema)
+            .map(([table, columns]) => `${table}\n  - ${columns.join("\n  - ")}`)
+            .join("\n\n") || "未发现 public 表结构";
+        } catch (fallbackError) {
+          schemaView.textContent = [
+            "已连接 Supabase。",
+            "未能自动读取表结构，请确认后端是否提供 get_schema RPC 或 execute_sql RPC。",
+            formatError(fallbackError)
+          ].join("\n");
+        }
+      }
+    }
+
+    async function connect() {
+      const url = $("#sb-url").value.trim().replace(/\/+$/, "");
+      const publishableKey = $("#sb-key").value.trim();
+
+      if (!url || !publishableKey) {
+        setStatus("error", "请填写 Supabase Project URL 和 Publishable key");
+        return;
+      }
+
+      if (/\/rest\/v1/i.test(url)) {
+        setStatus("error", "Project URL 请填写到 .co 结尾，不要包含 /rest/v1");
+        return;
+      }
+
+      if (!/^https?:\/\/[a-z0-9.-]+\.supabase\.co$/i.test(url)) {
+        setStatus("error", "Project URL 格式不正确，例如 https://your-project.supabase.co");
+        return;
+      }
+
+      const keyProblem = getBrowserKeyProblem(publishableKey);
+      if (keyProblem) {
+        setStatus("error", keyProblem);
+        return;
+      }
+
+      try {
+        isLoading = true;
+        updateSendState();
+        setStatus("loading", "正在连接 Supabase...");
+
+        sbClient = window.supabase.createClient(url, publishableKey);
+        accessAllowed = false;
+        setModel("未授权");
+        setConnectedUI(true);
+        if ($("#access-code")) $("#access-code").value = accessCode;
+        setStatus("success", "连接成功，请输入访问码");
+        if (accessCode) {
+          await verifyAccessCode({ silent: true });
+        } else {
+          setAuthStatus("loading", "请输入访问码。");
+        }
+      } catch (error) {
+        sbClient = null;
+        accessAllowed = false;
+        setConnectedUI(false);
+        setModel("未连接");
+        setStatus("error", `连接失败: ${formatError(error)}`);
+      } finally {
+        isLoading = false;
+        updateSendState();
+      }
+    }
+
+    async function applyModel() {
+      const modelName = $("#model-input").value.trim();
+
+      if (!sbClient) {
+        setStatus("error", "请先连接 Supabase");
+        return;
+      }
+
+      if (!accessAllowed) {
+        setStatus("error", "请先输入有效访问码");
+        return;
+      }
+
+      if (!modelName) {
+        setStatus("error", "模型名不能为空");
+        $("#model-input").focus();
+        return;
+      }
+
+      try {
+        isLoading = true;
+        updateSendState();
+        setStatus("loading", "正在应用模型...");
+
+        const { data, error } = await sbClient.rpc("set_model", { model_name: modelName, access_code: accessCode });
+        if (error) throw error;
+        if (data && data.error) {
+          const dataError = new Error(String(data.error));
+          dataError.data = data;
+          throw dataError;
+        }
+
+        setModel(modelName);
+        setStatus("success", `已切换到 ${modelName}`);
+      } catch (error) {
+        setStatus("error", `切换失败: ${formatError(error)}`);
+      } finally {
+        isLoading = false;
+        updateSendState();
+      }
+    }
+
+    async function sendMessage() {
+      const input = $("#user-input");
+      const text = input.value.trim();
+
+      if (!text || isLoading) return;
+      if (!sbClient) {
+        setStatus("error", "请先连接 Supabase");
+        return;
+      }
+      if (!accessAllowed) {
+        setStatus("error", "请先输入有效访问码");
+        return;
+      }
+
+      appendMsg("user", text);
+      input.value = "";
+      updateSendState();
+
+      const typingId = appendTyping();
+
+      try {
+        isLoading = true;
+        updateSendState();
+        const assistantText = await callAgent(text);
+        const response = parseAgentResponse(assistantText);
+        removeTyping(typingId);
+
+        if (response.sql) {
+          const safeSQL = prepareExecutableSQL(response.sql);
+          if (!isSafeReadOnlySQL(safeSQL)) {
+            appendErr("已拦截: 只允许单条 SELECT/WITH 查询。");
+            return;
+          }
+
+          const rows = await executeSQL(safeSQL);
+          appendResult(safeSQL, rows, text, response.explanation || assistantText);
+          return;
+        }
+
+        appendMsg("assistant", assistantText || "后端没有返回内容");
+      } catch (error) {
+        removeTyping(typingId);
+        if (isServiceRecoverableError(error)) {
+          try {
+            const fallbackText = buildLocalAgentFallback(text, error);
+            const fallbackResponse = parseAgentResponse(fallbackText);
+
+            if (fallbackResponse.sql) {
+              const safeSQL = prepareExecutableSQL(fallbackResponse.sql);
+              if (!isSafeReadOnlySQL(safeSQL)) {
+                appendErr("已拦截: 只允许单条 SELECT/WITH 查询。");
+                return;
+              }
+
+              const rows = await executeSQL(safeSQL);
+              appendResult(safeSQL, rows, text, fallbackResponse.explanation || fallbackText);
+              return;
+            }
+
+            appendMsg("assistant", fallbackText);
+          } catch (fallbackError) {
+            appendErr(`请求失败: ${formatError(error)}\n\n本地槽位兜底也失败: ${formatError(fallbackError)}`);
+          }
+        } else {
+          appendErr(`请求失败: ${formatError(error)}`);
+        }
+      } finally {
+        isLoading = false;
+        updateSendState();
+      }
+    }
+
+    async function callAgent(userMessage) {
+      history.push({ role: "user", content: userMessage });
+      trimHistory();
+
+      const request = async (options = {}) => {
+        const messages = options.compact ? history.slice(-4) : history;
+        const systemPrompt = options.compact ? buildCompactPrompt() : buildFullPrompt();
+        const { data, error } = await sbClient.rpc("call_claude", {
+          messages,
+          system_prompt: systemPrompt,
+          access_code: accessCode
+        });
+
+        if (error) throw error;
+        if (data && data.error) {
+          const dataError = new Error(String(data.error));
+          dataError.data = data;
+          throw dataError;
+        }
+
+        return extractClaudeText(data);
+      };
+
+      try {
+        const text = await request();
+        history.push({ role: "assistant", content: text });
+        trimHistory();
+        return text;
+      } catch (error) {
+        if (isRateLimitError(error)) {
+          await sleep(2000);
+          try {
+            const text = await request({ compact: true });
+            history.push({ role: "assistant", content: text });
+            trimHistory();
+            return text;
+          } catch (retryError) {
+            if (!isServiceRecoverableError(retryError)) throw retryError;
+            const text = buildLocalAgentFallback(userMessage, retryError);
+            history.push({ role: "assistant", content: text });
+            trimHistory();
+            return text;
+          }
+        } else if (isNetworkRetryableError(error)) {
+          await sleep(500);
+          try {
+            const text = await request({ compact: true });
+            history.push({ role: "assistant", content: text });
+            trimHistory();
+            return text;
+          } catch (retryError) {
+            if (!isServiceRecoverableError(retryError)) throw retryError;
+            const text = buildLocalAgentFallback(userMessage, retryError);
+            history.push({ role: "assistant", content: text });
+            trimHistory();
+            return text;
+          }
+        } else {
+          throw error;
+        }
+      }
+    }
+
+    function trimHistory() {
+      if (history.length > 10) {
+        history = history.slice(-10);
+      }
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => window.setTimeout(resolve, ms));
+    }
+
+    function isNetworkRetryableError(error) {
+      const message = getErrorSearchText(error);
+      return /cancel|fetch|timeout/i.test(message);
+    }
+
+    function isRateLimitError(error) {
+      const message = getErrorSearchText(error);
+      return /\b429\b|rate.?limit|too many requests|限流|额度|quota/i.test(message);
+    }
+
+    function getErrorSearchText(error) {
+      const message = [
+        typeof error === "string" ? error : "",
+        error && error.message,
+        error && error.details,
+        error && error.hint,
+        error && error.code,
+        error && error.error,
+        error && error.data && error.data.error,
+        error && typeof error === "object" ? safeStringify(error) : ""
+      ].filter(Boolean).join(" ");
+      return message;
+    }
+
+    function safeStringify(value) {
+      try {
+        return JSON.stringify(value);
+      } catch (error) {
+        return "";
+      }
+    }
+
+    function isServiceRecoverableError(error) {
+      return isNetworkRetryableError(error) || isRateLimitError(error);
+    }
+
+    function buildLocalAgentFallback(userMessage, error) {
+      const question = String(userMessage || "").trim();
+      const missing = getMissingSlots(question);
+      if (missing.length) {
+        return [
+          "后端大模型连续超时或限流，先用本地槽位规则帮你确认需求。",
+          `还需要补充: ${missing.join("、")}。`,
+          "例如可以这样问: 华南区上月产品销售排名。"
+        ].join("\n");
+      }
+
+      const sql = buildLocalFallbackSQL(userMessage);
+      if (sql) {
+        return [
+          "后端大模型连续超时或限流，已启用本地槽位规则兜底。",
+          "我会按当前项目的固定业务口径生成 SQL；复杂分析请稍后重试大模型。",
+          "",
+          "[SQL]",
+          sql,
+          "[/SQL]"
+        ].join("\n");
+      }
+
+      return [
+        "后端大模型连续超时或限流，当前问题超出本地兜底规则。",
+        "请稍后重试，或把问题改成明确的销售类查询，例如: 华南区上月销售额。"
+      ].join("\n");
+    }
+
+    function getMissingSlots(text) {
+      const question = String(text || "");
+      const missing = [];
+      if (!/(销售|销售额|成交额|GMV|订单|退款|客单价|排名|排行|产品|商品)/.test(question)) {
+        missing.push("关注指标");
+      }
+      if (!/(上月|上个月|上个自然月|本月|这个月|当月|全部|最近|今日|昨天|今年|\d{4})/.test(question)) {
+        missing.push("时间范围");
+      }
+      return missing;
+    }
+
+    function parseAgentResponse(text) {
+      const raw = String(text || "");
+      const match = raw.match(/\[SQL\]([\s\S]*?)\[\/SQL\]/);
+      if (!match) {
+        return { explanation: raw.trim(), sql: "" };
+      }
+
+      const sql = match[1].trim();
+      const explanation = raw.replace(match[0], "").trim();
+      return { explanation, sql };
+    }
+
+    function buildFullPrompt(userText = "") {
+      const basePrompt = $("#system-prompt").value.trim();
+      const schemaText = schema && Object.keys(schema).length ? JSON.stringify(schema, null, 2) : $("#schema-view").textContent.trim();
+      const parts = [
+        basePrompt,
+        "",
+        "如果需要查询数据库，请把 SQL 放在 [SQL][/SQL] 标签之间。SQL 必须是单条只读 SELECT 或 WITH 查询，不要返回 INSERT/UPDATE/DELETE/DDL。",
+        "页面会执行安全的只读 SQL 并展示结果。",
+        "",
+        "表结构:",
+        schemaText || "未加载"
+      ];
+
+      if (userText) {
+        parts.push("", "用户问题:", userText);
+      }
+
+      return parts.join("\n");
+    }
+
+    function buildCompactPrompt() {
+      return [
+        "你是公司内部数据分析助手。先判断槽位是否足够: 时间范围、分析对象、指标、维度/粒度、筛选条件。",
+        "如果槽位不完整，只追问 1-2 个最关键问题，不要输出 SQL。",
+        "如果槽位完整，输出简短解释，并把 PostgreSQL 只读 SQL 放在 [SQL][/SQL] 标签中。",
+        "SQL 只允许单条 SELECT 或 WITH，不要 INSERT/UPDATE/DELETE/DDL。",
+        "",
+        "表结构:",
+        "products(product_id, product_name, category, price, cost)",
+        "users(user_id, user_name, region, register_date, level)",
+        "orders(order_id, user_id, product_id, quantity, amount, status, channel, order_date, refund_amount)",
+        "",
+        "业务口径:",
+        "销售额 = SUM(o.amount - COALESCE(o.refund_amount, 0))",
+        "订单数 = COUNT(*)",
+        "客单价 = 销售额 / NULLIF(COUNT(DISTINCT o.user_id), 0)",
+        "退款率 = COUNT(*) FILTER (WHERE o.status = '已退款')::numeric / COUNT(*)",
+        "华南区 = users.region = '华南', 必须 JOIN users u ON o.user_id = u.user_id",
+        "上个月 = o.order_date >= DATE_TRUNC('month', CURRENT_DATE::timestamp) - INTERVAL '1 month' AND o.order_date < DATE_TRUNC('month', CURRENT_DATE::timestamp)",
+        "本月 = o.order_date >= DATE_TRUNC('month', CURRENT_DATE::timestamp)"
+      ].join("\n");
+    }
+
+    function isRpcTimeoutError(error) {
+      const message = [
+        error && error.message,
+        error && error.details,
+        error && error.hint,
+        error && error.code
+      ].filter(Boolean).join(" | ");
+
+      return /HTTP request cancelled|XX000|statement_timeout|timeout/i.test(message);
+    }
+
+    function buildLocalFallbackSQL(text) {
+      const question = String(text || "").trim();
+      if (!question) return "";
+
+      const wantsSales = /销售|销售额|成交额|GMV|排名|排行/.test(question);
+      if (!wantsSales) return "";
+
+      const wantsProduct = /产品|商品/.test(question);
+      const wantsRank = /排名|排行|top|TOP/.test(question);
+      const wantsLastMonth = /上月|上个月|上个自然月/.test(question);
+      const wantsCurrentMonth = /本月|这个月|当月/.test(question);
+      const regionMatch = question.match(/(华南|华北|华东|西南|东北)区?/);
+      const region = regionMatch ? regionMatch[1] : "";
+      const needsUsers = Boolean(region);
+      const dateFilters = [];
+
+      if (wantsLastMonth) {
+        dateFilters.push("o.order_date >= DATE_TRUNC('month', CURRENT_DATE::timestamp) - INTERVAL '1 month'");
+        dateFilters.push("o.order_date < DATE_TRUNC('month', CURRENT_DATE::timestamp)");
+      } else if (wantsCurrentMonth) {
+        dateFilters.push("o.order_date >= DATE_TRUNC('month', CURRENT_DATE::timestamp)");
+      }
+
+      const joins = [
+        wantsProduct ? "JOIN products p ON o.product_id = p.product_id" : "",
+        needsUsers ? "JOIN users u ON o.user_id = u.user_id" : ""
+      ].filter(Boolean).join("\n");
+
+      const filters = [
+        "o.status = '已完成'",
+        region ? `u.region = '${region}'` : "",
+        ...dateFilters
+      ].filter(Boolean);
+
+      if (wantsProduct || wantsRank) {
+        return [
+          "SELECT",
+          "  p.product_name,",
+          "  p.category,",
+          "  ROUND(SUM(o.amount - COALESCE(o.refund_amount, 0))::numeric, 2) AS sales_amount,",
+          "  COUNT(*) AS order_count,",
+          "  COUNT(DISTINCT o.user_id) AS buyer_count",
+          "FROM orders o",
+          joins || "JOIN products p ON o.product_id = p.product_id",
+          `WHERE ${filters.join("\n  AND ")}`,
+          "GROUP BY p.product_name, p.category",
+          "ORDER BY sales_amount DESC",
+          "LIMIT 20"
+        ].join("\n");
+      }
+
+      return [
+        "SELECT",
+        "  ROUND(SUM(o.amount - COALESCE(o.refund_amount, 0))::numeric, 2) AS sales_amount,",
+        "  COUNT(*) AS order_count,",
+        "  COUNT(DISTINCT o.user_id) AS buyer_count,",
+        "  ROUND((SUM(o.amount - COALESCE(o.refund_amount, 0)) / NULLIF(COUNT(DISTINCT o.user_id), 0))::numeric, 2) AS avg_sales_per_buyer",
+        "FROM orders o",
+        joins,
+        `WHERE ${filters.join("\n  AND ")}`
+      ].filter(Boolean).join("\n");
+    }
+
+    async function executeSQL(sql) {
+      if (!hasAgentAccess()) {
+        throw new Error("请先输入有效访问码");
+      }
+      const cleanSQL = prepareExecutableSQL(sql);
+      if (!isSafeReadOnlySQL(cleanSQL)) {
+        throw new Error("只允许执行单条 SELECT/WITH 查询");
+      }
+
+      const { data, error } = await sbClient.rpc("execute_sql", { query: cleanSQL, access_code: accessCode });
+      if (error) {
+        if (/Only SELECT\/WITH queries are allowed/i.test(String(error.message || error.details || ""))) {
+          console.warn("execute_sql rejected query prefix:", cleanSQL.slice(0, 240));
+        }
+        throw error;
+      }
+      if (data && data.error) {
+        const dataError = new Error(String(data.error));
+        dataError.data = data;
+        throw dataError;
+      }
+
+      return Array.isArray(data) ? data : data || [];
+    }
+
+    function prepareExecutableSQL(sql) {
+      return stripLeadingSQLNoise(unwrapSQLDecorations(normalizePostgresSQL(sql)))
+        .trim()
+        .replace(/;\s*$/, "");
+    }
+
+    function unwrapSQLDecorations(sql) {
+      let text = String(sql || "").trim().replace(/^\uFEFF/, "");
+      const tagged = text.match(/^\[SQL\]\s*([\s\S]*?)\s*\[\/SQL\]$/i);
+      if (tagged) text = tagged[1].trim();
+
+      const fenced = text.match(/^```(?:sql|postgresql)?\s*([\s\S]*?)\s*```$/i);
+      if (fenced) text = fenced[1].trim();
+
+      return text;
+    }
+
+    function stripLeadingSQLNoise(sql) {
+      let text = String(sql || "");
+      let previous = "";
+      while (text !== previous) {
+        previous = text;
+        text = text
+          .replace(/^\s*\/\*[\s\S]*?\*\//, "")
+          .replace(/^\s*--[^\r\n]*(?:\r?\n|$)/, "");
+      }
+      return text;
+    }
+
+    function normalizePostgresSQL(sql) {
+      return String(sql || "")
+        .replace(
+          /\bdate_trunc\s*\(\s*('(?:year|quarter|month|week|day|hour|minute|second)')\s*,\s*current_date\s*\)/gi,
+          (_, unit) => `DATE_TRUNC(${unit}, CURRENT_DATE::timestamp)`
+        )
+        .replace(
+          /\bdate_trunc\s*\(\s*('(?:year|quarter|month|week|day|hour|minute|second)')\s*,\s*'(\d{4}-\d{1,2}-\d{1,2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?)'\s*\)/gi,
+          (_, unit, value) => `DATE_TRUNC(${unit}, TIMESTAMP '${value}')`
+        );
+    }
+
+    function getClaudeMessages() {
+      return history
+        .filter((item) => !item.hidden && ["user", "assistant"].includes(item.role) && item.content)
+        .map((item) => ({ role: item.role, content: item.content }));
+    }
+
+    function extractClaudeText(data) {
+      if (!data) return "";
+      if (typeof data === "string") return data;
+      if (typeof data.text === "string") return data.text;
+      if (typeof data.message === "string") return data.message;
+      if (Array.isArray(data.content)) {
+        return data.content
+          .map((block) => typeof block === "string" ? block : block && block.text ? block.text : "")
+          .filter(Boolean)
+          .join("\n")
+          .trim();
+      }
+      return JSON.stringify(data, null, 2);
+    }
+
+    function extractSQL(text) {
+      const tagged = text.match(/\[SQL\]\s*([\s\S]*?)\s*\[\/SQL\]/i);
+      if (tagged) return tagged[1].trim();
+
+      const fenced = text.match(/```sql\s*([\s\S]*?)```/i) || text.match(/```\s*([\s\S]*?)```/);
+      if (fenced) return fenced[1].trim();
+
+      const trimmed = text.trim();
+      if (/^(select|with)\b/i.test(trimmed)) return trimmed;
+      return "";
+    }
+
+    function isSafeReadOnlySQL(sql) {
+      const normalized = sql
+        .replace(/\/\*[\s\S]*?\*\//g, " ")
+        .replace(/--.*$/gm, " ")
+        .trim();
+
+      if (!/^(select|with)\b/i.test(normalized)) return false;
+      if (/;\s*\S/.test(normalized)) return false;
+
+      return !/\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|merge|call|execute|copy|vacuum|analyze|listen|notify|refresh|set|reset)\b/i.test(normalized);
+    }
+
+    function appendMsg(role, content, options = {}) {
+      const messages = $("#messages");
+      const welcome = $("#welcome");
+      if (welcome) welcome.remove();
+
+      let stack = messages.querySelector(".message-stack");
+      if (!stack) {
+        stack = document.createElement("div");
+        stack.className = "message-stack";
+        messages.appendChild(stack);
+      }
+
+      const msg = document.createElement("article");
+      msg.className = `msg ${role}`;
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      avatar.textContent = role === "user" ? "你" : "AI";
+
+      const bubble = document.createElement("div");
+      bubble.className = options.loading ? "bubble loading" : "bubble";
+      bubble.textContent = content;
+
+      msg.appendChild(avatar);
+      msg.appendChild(bubble);
+      stack.appendChild(msg);
+      messages.scrollTop = messages.scrollHeight;
+      return msg;
+    }
+
+    function appendTyping() {
+      const id = `typing-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      const msg = appendMsg("assistant", "", { loading: true });
+      msg.dataset.typingId = id;
+
+      const bubble = msg.querySelector(".bubble");
+      bubble.innerHTML = `
+        <span class="typing-dots" aria-label="AI 正在思考">
+          <span></span>
+          <span></span>
+          <span></span>
+        </span>
+      `;
+
+      return id;
+    }
+
+    function removeTyping(id) {
+      const msg = document.querySelector(`[data-typing-id="${id}"]`);
+      if (msg) msg.remove();
+    }
+
+    function appendErr(message) {
+      appendMsg("assistant", message || "请求失败，请稍后重试。");
+    }
+
+    function clearChat() {
+      history = [];
+      resultStore = {};
+      resultSeq = 0;
+      renderWelcome();
+      clearStatus();
+      updateSendState();
+    }
+
+    function appendResult(sql, rows, question = "", explanation = "") {
+      const normalizedRows = Array.isArray(rows) ? rows : [];
+      const rid = `r${Date.now()}${++resultSeq}`;
+      resultStore[rid] = {
+        id: rid,
+        sql,
+        rows: normalizedRows,
+        question: question || "查询结果分析",
+        explanation: explanation || "",
+        createdAt: new Date().toLocaleString("zh-CN")
+      };
+
+      const msg = appendMsg("assistant", "");
+      const bubble = msg.querySelector(".bubble");
+      bubble.textContent = "";
+
+      if (explanation) {
+        const intro = document.createElement("div");
+        intro.textContent = explanation;
+        bubble.appendChild(intro);
+      }
+
+      appendSQLPreview(bubble, sql);
+      appendPreviewTable(bubble, normalizedRows);
+
+      const openBtn = document.createElement("button");
+      openBtn.className = "primary-btn";
+      openBtn.type = "button";
+      openBtn.style.marginTop = "10px";
+      openBtn.textContent = `在新页面查看完整分析结果 ${normalizedRows.length} 条`;
+      openBtn.addEventListener("click", () => openResultPage(rid));
+      bubble.appendChild(openBtn);
+      return msg;
+    }
+
+    function appendSQLPreview(container, sql) {
+      const wrap = document.createElement("div");
+      wrap.className = "chat-sql-block";
+
+      const head = document.createElement("div");
+      head.className = "chat-sql-head";
+      head.textContent = "SQL";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.textContent = "复制";
+      copyBtn.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(sql || "");
+        copyBtn.textContent = "已复制";
+        window.setTimeout(() => { copyBtn.textContent = "复制"; }, 1200);
+      });
+      head.appendChild(copyBtn);
+
+      const pre = document.createElement("pre");
+      pre.textContent = sql || "";
+
+      wrap.appendChild(head);
+      wrap.appendChild(pre);
+      container.appendChild(wrap);
+    }
+
+    function appendPreviewTable(container, rows) {
+      const block = document.createElement("div");
+      block.className = "result-block";
+
+      const summary = document.createElement("div");
+      summary.className = "preview-summary";
+      summary.textContent = `共 ${rows.length} 条记录，预览前 ${Math.min(5, rows.length)} 行`;
+      block.appendChild(summary);
+
+      if (!rows.length) {
+        const empty = document.createElement("div");
+        empty.textContent = "暂无结果";
+        empty.style.padding = "12px";
+        block.appendChild(empty);
+        container.appendChild(block);
+        return;
+      }
+
+      const columns = Object.keys(rows[0]);
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const tbody = document.createElement("tbody");
+      const headRow = document.createElement("tr");
+
+      columns.forEach((column) => {
+        const th = document.createElement("th");
+        th.textContent = column;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+
+      rows.slice(0, 5).forEach((row) => {
+        const tr = document.createElement("tr");
+        columns.forEach((column) => {
+          const td = document.createElement("td");
+          td.textContent = row[column] === null || row[column] === undefined ? "NULL" : String(row[column]);
+          if (typeof row[column] === "number") td.className = "numeric-cell";
+          if (row[column] === null || row[column] === undefined) td.className = "null-cell";
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(thead);
+      table.appendChild(tbody);
+      block.appendChild(table);
+      container.appendChild(block);
+    }
+
+    function openResultPage(rid) {
+      const result = resultStore[rid];
+      if (!result) {
+        appendErr("结果已不存在，请重新查询。");
+        return;
+      }
+
+      const html = buildReportHTML(result);
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+
+    function buildReportHTML(result) {
+      const rows = result.rows || [];
+      const columns = rows.length ? Object.keys(rows[0]) : [];
+      const profile = analyzeRows(rows, columns);
+      const chartConfig = buildChartConfig(rows, profile);
+      const dataJson = JSON.stringify(rows).replaceAll("<", "\\u003c");
+      const chartJson = JSON.stringify(chartConfig).replaceAll("<", "\\u003c");
+      const columnsJson = JSON.stringify(columns).replaceAll("<", "\\u003c");
+
+      return `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(result.question || "分析报告")}</title>
+  ${"<script"} src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"><\/script>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#11182b;--panel2:#151f36;--text:#e8eefc;--muted:#8ea0bf;--line:#26324f;--blue:#55a6ff;--green:#35d08a;--cyan:#42d6ff;--warn:#f6c85f}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#0b1020,#111827 58%,#08111f);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0}button,input{font:inherit}button{cursor:pointer;border:0}.page{width:min(1280px,calc(100% - 40px));margin:0 auto;padding:28px 0 40px}.hero{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;padding:22px 0 18px}.hero h1{margin:0;font-size:26px;line-height:1.25}.hero p{margin:8px 0 0;color:var(--muted)}.pill{display:inline-flex;align-items:center;height:34px;padding:0 12px;border:1px solid rgba(53,208,138,.32);border-radius:999px;color:#b9f9d9;background:rgba(53,208,138,.12);font-weight:700;white-space:nowrap}.section{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:8px;background:rgba(17,24,43,.86);box-shadow:0 16px 42px rgba(0,0,0,.22)}.section h2{margin:0 0 12px;font-size:15px}.sql-box{background:#050a16;border:1px solid #26324f;border-radius:8px;overflow:hidden}.sql-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #26324f;color:var(--muted);font-size:12px;font-weight:700}.sql-head button,.toolbar button{height:32px;padding:0 10px;border-radius:6px;background:#1b63d8;color:white}.sql-box pre{margin:0;padding:14px;overflow:auto;color:#dce8ff;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.65;white-space:pre-wrap}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.card{padding:14px;border:1px solid var(--line);border-radius:8px;background:linear-gradient(180deg,#16223a,#11182b)}.card .label{color:var(--muted);font-size:12px}.card .value{margin-top:8px;color:#fff;font-size:24px;font-weight:800}.card .sub{margin-top:6px;color:var(--muted);font-size:12px}.chart{height:360px}.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}.toolbar input{width:min(420px,100%);height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;color:var(--text);background:#0b1222;outline:none}.count{color:var(--muted);font-size:13px}.table-wrap{max-height:620px;overflow:auto;border:1px solid var(--line);border-radius:8px}table{width:100%;border-collapse:collapse;min-width:760px}th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{position:sticky;top:0;background:#17223a;color:#b7c7e6;font-size:12px;z-index:1;user-select:none;cursor:pointer}td{font-size:13px;color:#e8eefc}.num{color:var(--blue);font-variant-numeric:tabular-nums}.null{color:#6f7c98;font-style:italic}.empty{padding:18px;color:var(--muted)}@media(max-width:760px){.page{width:min(100% - 24px,1280px)}.hero{display:block}.pill{margin-top:14px}.chart{height:280px}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div><h1>${escapeHtml(result.question || "分析报告")}</h1><p>${escapeHtml(result.createdAt || "")}</p></div>
+      <span class="pill">${rows.length} 条记录</span>
+    </header>
+    <section class="section"><h2>汇总指标</h2><div class="cards" id="cards">${buildMetricCards(profile, rows.length)}</div></section>
+    ${chartConfig ? '<section class="section"><h2>图表</h2><div id="chart" class="chart"></div></section>' : ''}
+    <section class="section"><h2>执行 SQL</h2><div class="sql-box"><div class="sql-head"><span>PostgreSQL</span><button id="copy-sql">复制</button></div><pre id="sql-code">${escapeHtml(result.sql || "")}</pre></div></section>
+    <section class="section"><div class="toolbar"><input id="search" placeholder="搜索所有列"><div><button id="export-csv">导出 CSV</button> <span class="count" id="row-count"></span></div></div></section>
+    <section class="section"><div class="table-wrap"><table id="data-table"><thead></thead><tbody></tbody></table><div class="empty" id="empty" hidden>暂无匹配数据</div></div></section>
+  </main>
+  ${"<script>"}
+    const rows = ${dataJson};
+    const columns = ${columnsJson};
+    const chartConfig = ${chartJson};
+    let filtered = rows.slice();
+    let sortState = { key: '', dir: 1 };
+    const fmt = new Intl.NumberFormat('zh-CN');
+    const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+    const cell = (v) => v === null || v === undefined || v === '' ? '<span class="null">NULL</span>' : isNum(v) ? '<span class="num">' + fmt.format(v) + '</span>' : escapeHtml(String(v));
+    function escapeHtml(s){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;')}
+    function renderTable(){const thead=document.querySelector('#data-table thead');const tbody=document.querySelector('#data-table tbody');thead.innerHTML='<tr>'+columns.map(c=>'<th data-key="'+escapeHtml(c)+'">'+escapeHtml(c)+(sortState.key===c?(sortState.dir>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr>';tbody.innerHTML=filtered.map(r=>'<tr>'+columns.map(c=>'<td>'+cell(r[c])+'</td>').join('')+'</tr>').join('');document.querySelector('#row-count').textContent='当前 '+filtered.length+' 共 '+rows.length+' 条';document.querySelector('#empty').hidden=filtered.length!==0;}
+    function applySearch(){const q=document.querySelector('#search').value.trim().toLowerCase();filtered=q?rows.filter(r=>columns.some(c=>String(r[c]??'').toLowerCase().includes(q))):rows.slice();applySort(false);renderTable();}
+    function applySort(toggle=true){if(!sortState.key)return;if(toggle)sortState.dir*=-1;const k=sortState.key,d=sortState.dir;filtered.sort((a,b)=>{const av=a[k],bv=b[k];if(isNum(av)&&isNum(bv))return (av-bv)*d;return String(av??'').localeCompare(String(bv??''),'zh-CN')*d;});}
+    document.querySelector('#data-table').addEventListener('click',e=>{const th=e.target.closest('th');if(!th)return;const key=th.dataset.key;if(sortState.key===key)sortState.dir*=-1;else sortState={key,dir:1};applySort(false);renderTable();});
+    document.querySelector('#search').addEventListener('input',applySearch);
+    document.querySelector('#copy-sql').addEventListener('click',async()=>{await navigator.clipboard.writeText(document.querySelector('#sql-code').textContent);});
+    document.querySelector('#export-csv').addEventListener('click',()=>{const csv=[columns.join(','),...filtered.map(r=>columns.map(c=>'"'+String(r[c]??'').replaceAll('"','""')+'"').join(','))].join('\\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='analysis-report.csv';a.style.display='none';document.body.appendChild(a);a.click();window.setTimeout(()=>{a.remove();URL.revokeObjectURL(url);},1000);});
+    renderTable();
+    if(chartConfig&&window.echarts){const chart=echarts.init(document.querySelector('#chart'),'dark');chart.setOption(chartConfig);window.addEventListener('resize',()=>chart.resize());}
+  <\/script>
+</body>
+</html>`;
+    }
+
+    function analyzeRows(rows, columns) {
+      const numericColumns = columns.filter((column) => rows.some((row) => typeof row[column] === "number" && Number.isFinite(row[column])));
+      const textColumns = columns.filter((column) => rows.some((row) => typeof row[column] === "string" && row[column]));
+      const dateColumns = columns.filter((column) => /date|time|日期|时间/i.test(column) || rows.some((row) => isDateLike(row[column])));
+      const metrics = numericColumns.map((column) => {
+        const values = rows.map((row) => row[column]).filter((value) => typeof value === "number" && Number.isFinite(value));
+        const sum = values.reduce((acc, value) => acc + value, 0);
+        const avg = values.length ? sum / values.length : 0;
+        const max = values.length ? Math.max(...values) : 0;
+        return { column, sum, avg, max };
+      });
+      return { numericColumns, textColumns, dateColumns, metrics };
+    }
+
+    function buildMetricCards(profile, rowCount) {
+      const cards = [`<div class="card"><div class="label">记录总数</div><div class="value">${formatCompactNumber(rowCount)}</div><div class="sub">完整结果行数</div></div>`];
+      profile.metrics.forEach((metric, index) => {
+        if (index === 0) {
+          cards.push(`<div class="card"><div class="label">${escapeHtml(metric.column)} 合计</div><div class="value">${formatCompactNumber(metric.sum)}</div><div class="sub">平均 ${formatCompactNumber(metric.avg)} · 最高 ${formatCompactNumber(metric.max)}</div></div>`);
+        } else {
+          cards.push(`<div class="card"><div class="label">${escapeHtml(metric.column)} 合计</div><div class="value">${formatCompactNumber(metric.sum)}</div><div class="sub">数值列汇总</div></div>`);
+        }
+      });
+      return cards.join("");
+    }
+
+    function buildChartConfig(rows, profile) {
+      if (!rows.length || !profile.numericColumns.length) return null;
+      const valueColumn = profile.numericColumns[0];
+      const dateColumn = profile.dateColumns[0];
+      if (dateColumn) {
+        return {
+          backgroundColor: "transparent",
+          tooltip: { trigger: "axis" },
+          xAxis: { type: "category", data: rows.map((row) => String(row[dateColumn] ?? "")), axisLabel: { color: "#9fb1d1" } },
+          yAxis: { type: "value", axisLabel: { color: "#9fb1d1" }, splitLine: { lineStyle: { color: "#26324f" } } },
+          series: [{ type: "line", smooth: true, areaStyle: { color: "rgba(85,166,255,.18)" }, lineStyle: { color: "#55a6ff", width: 3 }, data: rows.map((row) => Number(row[valueColumn]) || 0) }]
+        };
+      }
+      const categoryColumn = profile.textColumns[0];
+      if (categoryColumn && rows.length <= 30) {
+        return {
+          backgroundColor: "transparent",
+          tooltip: { trigger: "axis" },
+          xAxis: { type: "category", data: rows.map((row) => String(row[categoryColumn] ?? "")), axisLabel: { color: "#9fb1d1", rotate: rows.length > 8 ? 30 : 0 } },
+          yAxis: { type: "value", axisLabel: { color: "#9fb1d1" }, splitLine: { lineStyle: { color: "#26324f" } } },
+          series: [{ type: "bar", data: rows.map((row) => Number(row[valueColumn]) || 0), itemStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: "#55a6ff" }, { offset: 1, color: "#2563eb" }] } } }]
+        };
+      }
+      return null;
+    }
+
+    function isDateLike(value) {
+      if (typeof value !== "string") return false;
+      return /^\d{4}-\d{1,2}-\d{1,2}/.test(value) || /^\d{4}\/\d{1,2}\/\d{1,2}/.test(value);
+    }
+
+    function formatCompactNumber(value) {
+      if (typeof value !== "number" || !Number.isFinite(value)) return "0";
+      const abs = Math.abs(value);
+      if (abs >= 10000) return `${(value / 10000).toFixed(1)} 万`;
+      return new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(value);
+    }
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function updateSendState() {
+      const input = $("#user-input");
+      const sendBtn = $("#send-btn");
+      const verifyBtn = $("#verify-access-btn");
+      sendBtn.disabled = !sbClient || !accessAllowed || isLoading || !input.value.trim();
+      if (verifyBtn) verifyBtn.disabled = !sbClient || isLoading;
+    }
+
+    function renderWelcome() {
+      $("#messages").innerHTML = `
+        <div class="welcome" id="welcome">
+          <div class="welcome-icon">SQL</div>
+          <h2>问一句业务问题，拿到可分析的数据答案</h2>
+          <p>连接 Supabase 后，输入自然语言问题。系统会把当前 Prompt 与表结构组合成完整上下文。</p>
+          <div class="chips">
+            <button class="chip" type="button" data-example="华南区上月销售">华南区上月销售</button>
+            <button class="chip" type="button" data-example="产品销售排名">产品销售排名</button>
+            <button class="chip" type="button" data-example="退款分析">退款分析</button>
+          </div>
+        </div>
+      `;
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      $("#system-prompt").value = DEFAULT_SYSTEM_PROMPT;
+
+      document.querySelectorAll("[data-model]").forEach((button) => {
+        button.addEventListener("click", () => {
+          $("#model-input").value = button.dataset.model;
+          $("#model-input").focus();
+        });
+      });
+
+      $("#messages").addEventListener("click", (event) => {
+        const chip = event.target.closest("[data-example]");
+        if (!chip) return;
+        $("#user-input").value = chip.dataset.example;
+        $("#user-input").focus();
+        updateSendState();
+      });
+
+      $("#user-input").addEventListener("input", updateSendState);
+      $("#user-input").addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          sendMessage();
+        }
+      });
+
+      $("#access-code").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          verifyAccessCode();
+        }
+      });
+
+      $("#restore-prompt-btn").addEventListener("click", () => {
+        $("#system-prompt").value = DEFAULT_SYSTEM_PROMPT;
+        $("#system-prompt").focus();
+      });
+
+      $("#clear-btn").addEventListener("click", () => {
+        clearChat();
+      });
+
+      setConnectedUI(false);
+      updateSendState();
+    });
+  </script>
+</body>
+</html>
+
